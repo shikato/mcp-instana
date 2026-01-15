@@ -416,12 +416,25 @@ class ApplicationAnalyzeMCPTools(BaseInstanaClient):
             # Create an GetTraceGroups object from the request body
             try:
                 query_params = {}
-                if request_body and "group" in request_body:
-                    query_params["group"] = request_body["group"]
-                if request_body and "metrics" in request_body:
-                    query_params["metrics"] = request_body["metrics"]
-                if request_body and "tag_filter_expression" in request_body:
-                    query_params["tag_filter_expression"] = request_body["tag_filter_expression"]
+                # Map all supported fields (using snake_case for SDK model)
+                field_mappings = {
+                    "group": "group",
+                    "metrics": "metrics",
+                    "tag_filter_expression": "tag_filter_expression",
+                    "tagFilterExpression": "tag_filter_expression",  # Also accept camelCase
+                    "time_frame": "time_frame",
+                    "timeFrame": "time_frame",  # Also accept camelCase
+                    "pagination": "pagination",
+                    "order": "order",
+                    "include_internal": "include_internal",
+                    "includeInternal": "include_internal",
+                    "include_synthetic": "include_synthetic",
+                    "includeSynthetic": "include_synthetic",
+                }
+                if request_body:
+                    for payload_key, model_key in field_mappings.items():
+                        if payload_key in request_body:
+                            query_params[model_key] = request_body[payload_key]
                 logger.debug(f"Creating GetTraceGroups with params: {query_params}")
                 config_object = GetTraceGroups(**query_params)
                 logger.debug("Successfully created endpoint config object")
@@ -571,16 +584,12 @@ class ApplicationAnalyzeMCPTools(BaseInstanaClient):
                 logger.debug(f"Error importing GetCallGroups: {e}")
                 return {"error": f"Failed to import GetCallGroups: {e!s}"}
 
-            # Create an GetCallGroups object from the request body
+            # Create an GetCallGroups object from the request body using from_dict
+            # This properly converts nested dicts to SDK models (TagFilterExpressionElement, TimeFrame, Group, etc.)
             try:
-                query_params = {}
-                if request_body and "group" in request_body:
-                    query_params["group"] = request_body["group"]
-                if request_body and "metrics" in request_body:
-                    query_params["metrics"] = request_body["metrics"]
-                logger.debug(f"Creating GetCallGroups with params: {query_params}")
-                config_object = GetCallGroups(**query_params)
-                logger.debug("Successfully created endpoint config object")
+                logger.debug(f"Creating GetCallGroups from request_body: {request_body}")
+                config_object = GetCallGroups.from_dict(request_body)
+                logger.debug("Successfully created GetCallGroups object")
             except Exception as e:
                 logger.error(f"Error creating GetCallGroups: {e}")
                 return {"error": f"Failed to create config object: {e!s}"}

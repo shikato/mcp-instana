@@ -31,6 +31,12 @@ except ImportError as e:
 
 from src.core.utils import BaseInstanaClient, register_as_tool, with_header_auth
 
+# Import tag filter models for explicit conversion
+try:
+    from instana_client.models.tag_filter_expression_element import TagFilterExpressionElement
+except ImportError:
+    TagFilterExpressionElement = None
+
 # Configure logger for this module
 logger = logging.getLogger(__name__)
 
@@ -76,12 +82,13 @@ class ApplicationMetricsMCPTools(BaseInstanaClient):
             logger.debug(f"get_application_data_metrics_v2 called with application_id={application_id}, service_id={service_id}, endpoint_id={endpoint_id}")
 
             # Set default time range if not provided
+            # TimeFrame model uses 'to' and 'window_size', not 'from' and 'to'
             if not time_frame:
                 to_time = int(datetime.now().timestamp() * 1000)
-                from_time = to_time - (60 * 60 * 1000)  # Default to 1 hour
+                window_size = 60 * 60 * 1000  # Default to 1 hour
                 time_frame = {
-                    "from": from_time,
-                    "to": to_time
+                    "to": to_time,
+                    "window_size": window_size
                 }
 
             # Set default metrics if not provided
@@ -93,19 +100,55 @@ class ApplicationMetricsMCPTools(BaseInstanaClient):
                     }
                 ]
 
+            # Build tag filter expression if service_id or endpoint_id provided
+            tag_filter_expression = None
+            filter_elements = []
+
+            if service_id:
+                filter_elements.append({
+                    "type": "TAG_FILTER",
+                    "name": "service.id",
+                    "operator": "EQUALS",
+                    "entity": "DESTINATION",
+                    "stringValue": service_id
+                })
+
+            if endpoint_id:
+                filter_elements.append({
+                    "type": "TAG_FILTER",
+                    "name": "endpoint.id",
+                    "operator": "EQUALS",
+                    "entity": "DESTINATION",
+                    "stringValue": endpoint_id
+                })
+
+            if filter_elements:
+                if len(filter_elements) == 1:
+                    tag_filter_expression = filter_elements[0]
+                else:
+                    tag_filter_expression = {
+                        "type": "EXPRESSION",
+                        "logicalOperator": "AND",
+                        "elements": filter_elements
+                    }
+
             # Create the request body
             request_body = {
                 "metrics": metrics,
-                "timeFrame": time_frame
+                "time_frame": time_frame  # Use snake_case for SDK model
             }
 
-            # Add entity IDs if provided
+            # Add tag filter expression if we built one
+            if tag_filter_expression:
+                # Convert dict to TagFilterExpressionElement using from_dict for proper handling
+                if TagFilterExpressionElement is not None:
+                    request_body["tag_filter_expression"] = TagFilterExpressionElement.from_dict(tag_filter_expression)
+                else:
+                    request_body["tag_filter_expression"] = tag_filter_expression
+
+            # Add application_id if provided (this one is supported)
             if application_id:
-                request_body["applicationId"] = application_id
-            if service_id:
-                request_body["serviceId"] = service_id
-            if endpoint_id:
-                request_body["endpointId"] = endpoint_id
+                request_body["application_id"] = application_id
 
             # Create the GetApplicationMetrics object
             get_app_metrics = GetApplicationMetrics(**request_body)
@@ -160,12 +203,13 @@ class ApplicationMetricsMCPTools(BaseInstanaClient):
             logger.debug(f"get_application_metrics called with application_id={application_id}")
 
             # Set default time range if not provided
+            # TimeFrame model uses 'to' and 'window_size', not 'from' and 'to'
             if not time_frame:
                 to_time = int(datetime.now().timestamp() * 1000)
-                from_time = to_time - (60 * 60 * 1000)  # Default to 1 hour
+                window_size = 60 * 60 * 1000  # Default to 1 hour
                 time_frame = {
-                    "from": from_time,
-                    "to": to_time
+                    "to": to_time,
+                    "window_size": window_size
                 }
 
             # Set default metrics if not provided
@@ -177,15 +221,15 @@ class ApplicationMetricsMCPTools(BaseInstanaClient):
                     }
                 ]
 
-            # Create the request body
+            # Create the request body using snake_case field names (SDK requirement)
             request_body = {
                 "metrics": metrics,
-                "timeFrame": time_frame
+                "time_frame": time_frame
             }
 
             # Add application ID if provided
             if application_id:
-                request_body["applicationId"] = application_id
+                request_body["application_id"] = application_id
 
             # Create the GetApplications object
             get_applications = GetApplications(**request_body)
@@ -241,12 +285,13 @@ class ApplicationMetricsMCPTools(BaseInstanaClient):
             logger.debug(f"get_endpoints_metrics called with endpoint_id={endpoint_id}")
 
             # Set default time range if not provided
+            # TimeFrame model uses 'to' and 'window_size', not 'from' and 'to'
             if not time_frame:
                 to_time = int(datetime.now().timestamp() * 1000)
-                from_time = to_time - (60 * 60 * 1000)  # Default to 1 hour
+                window_size = 60 * 60 * 1000  # Default to 1 hour
                 time_frame = {
-                    "from": from_time,
-                    "to": to_time
+                    "to": to_time,
+                    "window_size": window_size
                 }
 
             # Set default metrics if not provided
@@ -258,15 +303,15 @@ class ApplicationMetricsMCPTools(BaseInstanaClient):
                     }
                 ]
 
-            # Create the request body
+            # Create the request body using snake_case field names (SDK requirement)
             request_body = {
                 "metrics": metrics,
-                "timeFrame": time_frame
+                "time_frame": time_frame
             }
 
             # Add endpoint ID if provided
             if endpoint_id:
-                request_body["endpointId"] = endpoint_id
+                request_body["endpoint_id"] = endpoint_id
 
             # Create the GetEndpoints object
             get_endpoints = GetEndpoints(**request_body)
@@ -324,12 +369,13 @@ class ApplicationMetricsMCPTools(BaseInstanaClient):
             logger.debug(f"get_services_metrics called with service_id={service_id}")
 
             # Set default time range if not provided
+            # TimeFrame model uses 'to' and 'window_size', not 'from' and 'to'
             if not time_frame:
                 to_time = int(datetime.now().timestamp() * 1000)
-                from_time = to_time - (60 * 60 * 1000)  # Default to 1 hour
+                window_size = 60 * 60 * 1000  # Default to 1 hour
                 time_frame = {
-                    "from": from_time,
-                    "to": to_time
+                    "to": to_time,
+                    "window_size": window_size
                 }
 
             # Set default metrics if not provided
@@ -341,15 +387,15 @@ class ApplicationMetricsMCPTools(BaseInstanaClient):
                     }
                 ]
 
-            # Create the request body
+            # Create the request body using snake_case field names (SDK requirement)
             request_body = {
                 "metrics": metrics,
-                "timeFrame": time_frame
+                "time_frame": time_frame
             }
 
             # Add service ID if provided
             if service_id:
-                request_body["serviceId"] = service_id
+                request_body["service_id"] = service_id
 
             # Create the GetServices object
             get_services = GetServices(**request_body)
